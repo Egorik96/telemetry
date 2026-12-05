@@ -1,0 +1,99 @@
+import argparse
+import sys
+import csv
+import os
+import time
+from integration.settings import Settings
+from integration.repository import MssqlRepository, InMemoryRepository
+from integration.simulator import simulate
+from integration.service import process_telemetry
+
+def connect_mssql(settings: Settings):
+    import pymssql
+    return pymssql.connect(
+        server=settings.db_host, port=settings.db_port,
+        user=settings.db_user, password=settings.db_password,
+        database=settings.db_name, autocommit=True
+    )
+
+def wait_for_db(settings):
+    print("Подключение к базе данных...")
+    for i in range(15):
+        try:
+            conn = connect_mssql(settings)
+            print("Успешно подключено!")
+            return conn
+        except Exception as e:
+            print(f"Ожидание базы ({i+1}/15)...")
+            time.sleep(2)
+    raise Exception("Не удалось подключиться к базе данных.")
+
+def cmd_init(conn):
+    print("Применение схемы БД...")
+    with open("db/init.sql", "r", encoding="utf-8") as f:
+        sql = f.read()
+    
+    queries = sql.split("GO")
+    cur = conn.cursor()
+    for q in queries:
+        if q.strip():
+            cur.execute(q)
+    print("Схема применена.")
+
+def cmd_ingest(conn, count, seed):
+    print(f"Генерация {count} замеров...")
+    cur = conn.cursor()
+    cur.execute("SELECT code FROM dbo.machine")
+    machines = [row[0] for row in cur.fetchall()]
+    
+    if not machines:
+        print("В базе нет станков! Сначала запустите init.")
+        return
+
+    batch = simulate(machines, count, seed)
+    repo = MssqlRepository(conn)
+    
+    accepted, rejected, anomalies = process_telemetry(batch, repo)
+    print(f"Обработано: принято {accepted}, отклонено {rejected}, найдено аномалий {anomalies}")
+
+def cmd_export_anomalies(conn):
+    print("Выгрузка аномалий в CSV для 1С...")
+    repo = MssqlRepository(conn)
+    anomalies = repo.get_anomalies()
+    
+    if not anomalies:
+        print("Аномалий нет.")
+        return
+
+    os.makedirs("exchange", exist_ok=True)
+    filename = "exchange/anomalies_export.csv"
+    
+    with open(filename, "w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.writer(f, delimiter=";")
+        writer.writerow(["anomaly_id", "machine_id", "timestamp", "anomaly_type", "value", "threshold", "severity", "rule"])
+        for a in anomalies:
+            writer.writerow([a.anomaly_id, a.machine_code, a.ts.isoformat(), a.type, a.value, a.threshold, a.severity, a.rule])
+            
+    print(f"Успешно выгружено {len(anomalies)} аномалий в {filename}")
+
+def main():
+    parser = argparse.ArgumentParser(description="Конвейер телеметрии")
+    parser.add_argument("command", choices=["init", "ingest", "export_anomalies"], help="Команда")
+    parser.add_argument("--count", type=int, default=50, help="Кол-во замеров для ingest")
+    parser.add_argument("--seed", type=int, default=42, help="Сид для генератора")
+    args = parser.parse_args()
+
+    settings = Settings.from_env()
+    
+    if args.command == "init":
+        conn = wait_for_db(settings)
+        cmd_init(conn)
+    elif args.command == "ingest":
+        conn = wait_for_db(settings)
+        cmd_ingest(conn, args.count, args.seed)
+    elif args.command == "export_anomalies":
+        conn = wait_for_db(settings)
+        cmd_export_anomalies(conn)
+
+if __name__ == "__main__":
+    main()
