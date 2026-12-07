@@ -35,7 +35,7 @@ CREATE TABLE dbo.anomaly (
     value FLOAT NOT NULL,
     threshold FLOAT NOT NULL,
     severity NVARCHAR(20) NOT NULL,    
-    rule NVARCHAR(100) NOT NULL,       
+    rule_name NVARCHAR(100) NOT NULL,       
     status NVARCHAR(20) DEFAULT 'New'  
 );
 GO

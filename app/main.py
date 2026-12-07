@@ -8,23 +8,25 @@ from integration.repository import MssqlRepository, InMemoryRepository
 from integration.simulator import simulate
 from integration.service import process_telemetry
 
-def connect_mssql(settings: Settings):
+
+def connect_mssql(settings: Settings, db_name="master"):
     import pymssql
     return pymssql.connect(
         server=settings.db_host, port=settings.db_port,
         user=settings.db_user, password=settings.db_password,
-        database=settings.db_name, autocommit=True
+        database=db_name, autocommit=True
     )
 
-def wait_for_db(settings):
-    print("Подключение к базе данных...")
+
+def wait_for_db(settings, db_name="master"):
+    print(f"Подключение к базе данных ({db_name})...")
     for i in range(15):
         try:
-            conn = connect_mssql(settings)
+            conn = connect_mssql(settings, db_name)
             print("Успешно подключено!")
             return conn
         except Exception as e:
-            print(f"Ожидание базы ({i+1}/15)...")
+            print(f"Ожидание базы ({i+1}/15)... Ошибка: {e}")
             time.sleep(2)
     raise Exception("Не удалось подключиться к базе данных.")
 
@@ -33,6 +35,7 @@ def cmd_init(conn):
     with open("db/init.sql", "r", encoding="utf-8") as f:
         sql = f.read()
     
+
     queries = sql.split("GO")
     cur = conn.cursor()
     for q in queries:
@@ -43,6 +46,7 @@ def cmd_init(conn):
 def cmd_ingest(conn, count, seed):
     print(f"Генерация {count} замеров...")
     cur = conn.cursor()
+
     cur.execute("SELECT code FROM dbo.machine")
     machines = [row[0] for row in cur.fetchall()]
     
@@ -68,6 +72,7 @@ def cmd_export_anomalies(conn):
     os.makedirs("exchange", exist_ok=True)
     filename = "exchange/anomalies_export.csv"
     
+
     with open(filename, "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.writer(f, delimiter=";")
         writer.writerow(["anomaly_id", "machine_id", "timestamp", "anomaly_type", "value", "threshold", "severity", "rule"])
@@ -85,14 +90,15 @@ def main():
 
     settings = Settings.from_env()
     
+
     if args.command == "init":
-        conn = wait_for_db(settings)
+        conn = wait_for_db(settings, db_name="master")
         cmd_init(conn)
     elif args.command == "ingest":
-        conn = wait_for_db(settings)
+        conn = wait_for_db(settings, db_name="telemetry")
         cmd_ingest(conn, args.count, args.seed)
     elif args.command == "export_anomalies":
-        conn = wait_for_db(settings)
+        conn = wait_for_db(settings, db_name="telemetry")
         cmd_export_anomalies(conn)
 
 if __name__ == "__main__":
