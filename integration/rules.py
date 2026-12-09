@@ -9,7 +9,7 @@ def validate_telemetry(t: Telemetry, now: datetime = None) -> List[str]:
         
     if t.value == 999.0:
         errors.append("Сбой датчика (значение 999.0)")
-    if t.ts > now.replace(tzinfo=None):
+    if t.ts.replace(tzinfo=None) > now.replace(tzinfo=None):
         errors.append("Время из будущего")
         
     return errors
