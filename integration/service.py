@@ -3,6 +3,7 @@ from .domain import Telemetry, UnknownMachine
 from .rules import validate_telemetry, detect_anomaly
 from .repository import TelemetryRepository
 
+
 def process_telemetry(batch: list[Telemetry], repo: TelemetryRepository) -> tuple[int, int, int]:
     accepted = 0
     rejected = 0

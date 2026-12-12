@@ -1,19 +1,21 @@
-import pytest
 from datetime import datetime, timezone, timedelta
 from integration.domain import Telemetry
 from integration.rules import validate_telemetry, detect_anomaly
 
 NOW = datetime.now(timezone.utc)
 
+
 def test_correct_telemetry():
     t = Telemetry("M-001", 5.0, NOW)
     assert validate_telemetry(t, now=NOW) == []
+
 
 def test_fault_999():
     t = Telemetry("M-001", 999.0, NOW)
     errors = validate_telemetry(t, now=NOW)
     assert len(errors) == 1
     assert "Сбой датчика" in errors[0]
+
 
 def test_future_time():
     future_time = NOW + timedelta(hours=1)
@@ -22,12 +24,14 @@ def test_future_time():
     assert len(errors) == 1
     assert "Время из будущего" in errors[0]
 
+
 def test_anomaly_detected():
     t = Telemetry("M-001", 12.5, NOW)
     anomaly = detect_anomaly(t)
     assert anomaly is not None
     assert anomaly.type == "VIBRATION_HIGH"
     assert anomaly.severity == "MEDIUM"
+
 
 def test_anomaly_not_detected():
     t = Telemetry("M-001", 5.0, NOW)

@@ -1,11 +1,13 @@
 from typing import Protocol, List
 from .domain import Telemetry, Anomaly, UnknownMachine
 
+
 class TelemetryRepository(Protocol):
     def add_telemetry(self, t: Telemetry) -> None: ...
     def add_rejected(self, t: Telemetry, reason: str) -> None: ...
     def add_anomaly(self, a: Anomaly) -> None: ...
     def get_anomalies(self) -> List[Anomaly]: ...
+
 
 class InMemoryRepository:
     def __init__(self, known_machines=("M-001", "M-002")):
@@ -28,14 +30,15 @@ class InMemoryRepository:
     def get_anomalies(self) -> List[Anomaly]:
         return self.anomalies
 
+
 class MssqlRepository:
     def __init__(self, conn):
         self.conn = conn
-    
+
     def mark_as_exported(self) -> None:
         cur = self.conn.cursor()
         cur.execute("UPDATE dbo.anomaly SET status = 'Exported' WHERE status = 'New'")
-    
+
     def add_telemetry(self, t: Telemetry) -> None:
         cur = self.conn.cursor()
         cur.execute(

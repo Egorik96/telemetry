@@ -1,14 +1,17 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+
 class UnknownMachine(Exception):
     pass
+
 
 @dataclass
 class Telemetry:
     machine_code: str
     value: float
     ts: datetime
+
 
 @dataclass
 class Anomaly:
