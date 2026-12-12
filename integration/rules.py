@@ -9,13 +9,16 @@ def validate_telemetry(t: Telemetry, now: datetime = None) -> List[str]:
         
     if t.value == 999.0:
         errors.append("Сбой датчика (значение 999.0)")
+    if t.value < 0:
+        errors.append("Отрицательное значение")
     if t.ts.replace(tzinfo=None) > now.replace(tzinfo=None):
         errors.append("Время из будущего")
         
     return errors
 
 def detect_anomaly(t: Telemetry) -> Anomaly | None:
-    THRESHOLD = 10.0
+    import os
+    THRESHOLD = float(os.getenv("ANOMALY_VIBRATION_THRESHOLD", "10.0"))
     if t.value > THRESHOLD:
         return Anomaly(
             anomaly_id="",

@@ -31,7 +31,11 @@ class InMemoryRepository:
 class MssqlRepository:
     def __init__(self, conn):
         self.conn = conn
-
+    
+    def mark_as_exported(self) -> None:
+        cur = self.conn.cursor()
+        cur.execute("UPDATE dbo.anomaly SET status = 'Exported' WHERE status = 'New'")
+    
     def add_telemetry(self, t: Telemetry) -> None:
         cur = self.conn.cursor()
         cur.execute(

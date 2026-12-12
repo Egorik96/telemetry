@@ -80,10 +80,32 @@ def cmd_export_anomalies(conn):
             writer.writerow([a.anomaly_id, a.machine_code, a.ts.isoformat(), a.type, a.value, a.threshold, a.severity, a.rule])
             
     print(f"Успешно выгружено {len(anomalies)} аномалий в {filename}")
+    repo.mark_as_exported()
+    
+def cmd_report(conn):
+    print("Формирование отчета по аномалиям...")
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT m.code, COUNT(a.id) AS anomaly_count 
+        FROM dbo.machine m 
+        LEFT JOIN dbo.anomaly a ON m.id = a.machine_id 
+        GROUP BY m.code 
+        ORDER BY anomaly_count DESC
+    """)
+    rows = cur.fetchall()
+    print(f"{'Код станка':<15} | {'Кол-во аномалий':<15}")
+    print("-" * 35)
+    for row in rows:
+        print(f"{row[0]:<15} | {row[1]:<15}")
+    
+    
+    import sys
+    if sys.stdin.isatty():
+        input("\nНажмите Enter, чтобы закрыть окно...")
 
 def main():
     parser = argparse.ArgumentParser(description="Конвейер телеметрии")
-    parser.add_argument("command", choices=["init", "ingest", "export_anomalies"], help="Команда")
+    parser.add_argument("command", choices=["init", "ingest", "report", "export_anomalies"], help="Команда")
     parser.add_argument("--count", type=int, default=50, help="Кол-во замеров для ingest")
     parser.add_argument("--seed", type=int, default=42, help="Сид для генератора")
     args = parser.parse_args()
@@ -94,12 +116,18 @@ def main():
     if args.command == "init":
         conn = wait_for_db(settings, db_name="master")
         cmd_init(conn)
+        
     elif args.command == "ingest":
         conn = wait_for_db(settings, db_name="telemetry")
         cmd_ingest(conn, args.count, args.seed)
+
     elif args.command == "export_anomalies":
         conn = wait_for_db(settings, db_name="telemetry")
         cmd_export_anomalies(conn)
+    
+    elif args.command == "report":
+        conn = wait_for_db(settings, db_name="telemetry")
+        cmd_report(conn)
 
 if __name__ == "__main__":
     main()
