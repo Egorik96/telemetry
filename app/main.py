@@ -44,9 +44,12 @@ def cmd_init(conn):
 
 
 def cmd_ingest(conn, count, seed):
+
+    cmd_import1c(conn)
+
     print(f"Генерация {count} замеров...")
     cur = conn.cursor()
-    cur.execute("SELECT code FROM dbo.machine")
+    cur.execute("SELECT code FROM dbo.machine WHERE is_active = 1")
     machines = [row[0] for row in cur.fetchall()]
 
     if not machines:
@@ -68,6 +71,7 @@ def cmd_report(conn):
         "SELECT m.code, COUNT(a.id) AS anomaly_count "
         "FROM dbo.machine m "
         "LEFT JOIN dbo.anomaly a ON m.id = a.machine_id "
+        "WHERE m.is_active = 1 "
         "GROUP BY m.code "
         "ORDER BY anomaly_count DESC"
     )
@@ -110,11 +114,57 @@ def cmd_export_anomalies(conn):
     repo.mark_as_exported()
 
 
+def cmd_import1c(conn):
+    print("Загрузка справочника станков из 1С...")
+    filename = "exchange/spravochnik_stankov.csv"
+    if not os.path.exists(filename):
+        print(f"Файл {filename} не найден. Сначала выгрузите его из 1С.")
+        return
+
+    cur = conn.cursor()
+    new_machines = []
+
+    with open(filename, "r", encoding="utf-8-sig") as f:
+        reader = csv.reader(f, delimiter=";")
+        next(reader)
+
+        for row in reader:
+            if len(row) >= 2:
+                code = row[0].strip()
+                name = row[1].strip()
+                new_machines.append(code)
+
+                cur.execute("SELECT id FROM dbo.machine WHERE code = %s", (code,))
+                res = cur.fetchone()
+
+                if res:
+                    cur.execute(
+                        "UPDATE dbo.machine SET name = %s, is_active = 1 WHERE code = %s",
+                        (name, code)
+                    )
+                else:
+
+                    cur.execute(
+                        "INSERT INTO dbo.machine (code, name, is_active) VALUES (%s, %s, 1)",
+                        (code, name)
+                    )
+
+    cur.execute("SELECT id, code FROM dbo.machine")
+    db_machines = cur.fetchall()
+
+    for db_id, db_code in db_machines:
+        if db_code not in new_machines:
+            cur.execute("UPDATE dbo.machine SET is_active = 0 WHERE id = %s", (db_id,))
+            print(f"Станок {db_code} помечен как неактивный.")
+
+    print(f"Справочник синхронизирован. Активных станков: {len(new_machines)}.")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Конвейер телеметрии")
     parser.add_argument(
         "command",
-        choices=["init", "ingest", "report", "export_anomalies"],
+        choices=["init", "ingest", "report", "export_anomalies", "import1c"],
         help="Команда"
     )
     parser.add_argument(
@@ -141,6 +191,9 @@ def main():
     elif args.command == "export_anomalies":
         conn = wait_for_db(settings, db_name="telemetry")
         cmd_export_anomalies(conn)
+    elif args.command == "import1c":
+        conn = wait_for_db(settings, db_name="telemetry")
+        cmd_import1c(conn)
 
 
 if __name__ == "__main__":

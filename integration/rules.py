@@ -18,17 +18,40 @@ def validate_telemetry(t: Telemetry, now: datetime = None) -> List[str]:
 
 
 def detect_anomaly(t: Telemetry) -> Anomaly | None:
-    import os
-    THRESHOLD = float(os.getenv("ANOMALY_VIBRATION_THRESHOLD", "10.0"))
-    if t.value > THRESHOLD:
+    if 10.0 < t.value <= 13.0:
+        return Anomaly(
+            anomaly_id="",
+            machine_code=t.machine_code,
+            ts=t.ts,
+            type="VIBRATION_WARNING",
+            value=t.value,
+            threshold=10.0,
+            severity="WARNING",
+            rule="vibration_warning"
+        )
+
+    elif 13.0 < t.value <= 16.0:
         return Anomaly(
             anomaly_id="",
             machine_code=t.machine_code,
             ts=t.ts,
             type="VIBRATION_HIGH",
             value=t.value,
-            threshold=THRESHOLD,
-            severity="HIGH" if t.value > 15.0 else "MEDIUM",
-            rule="threshold_exceeded"
+            threshold=13.0,
+            severity="HIGH",
+            rule="vibration_high"
         )
+
+    elif t.value > 16.0:
+        return Anomaly(
+            anomaly_id="",
+            machine_code=t.machine_code,
+            ts=t.ts,
+            type="VIBRATION_CRITICAL",
+            value=t.value,
+            threshold=16.0,
+            severity="CRITICAL",
+            rule="vibration_critical"
+        )
+
     return None

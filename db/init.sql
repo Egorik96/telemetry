@@ -10,7 +10,8 @@ IF OBJECT_ID('dbo.machine') IS NULL
 CREATE TABLE dbo.machine (
     id INT IDENTITY PRIMARY KEY,
     code NVARCHAR(32) NOT NULL UNIQUE, 
-    name NVARCHAR(128) NOT NULL
+    name NVARCHAR(128) NOT NULL,
+    is_active BIT DEFAULT 1
 );
 GO
 

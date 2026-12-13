@@ -16,7 +16,7 @@ def simulate(machine_codes: list[str], count: int = 50, seed: int = None) -> lis
         if random.random() < 0.1:
             value = 999.0
         else:
-            value = round(random.uniform(1.0, 15.0), 2)
+            value = round(random.uniform(1.0, 17.0), 2)
 
         if random.random() < 0.05:
             ts = now + timedelta(hours=1)
