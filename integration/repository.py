@@ -37,7 +37,8 @@ class MssqlRepository:
 
     def mark_as_exported(self) -> None:
         cur = self.conn.cursor()
-        cur.execute("UPDATE dbo.anomaly SET status = 'Exported' WHERE status = 'New'")
+        cur.execute(
+            "UPDATE dbo.anomaly SET status = 'Exported' WHERE status = 'New'")
 
     def add_telemetry(self, t: Telemetry) -> None:
         cur = self.conn.cursor()
@@ -61,7 +62,8 @@ class MssqlRepository:
         cur.execute(
             "INSERT INTO dbo.anomaly (anomaly_id, machine_id, ts, type, value, threshold, severity, rule_name, status) "
             "SELECT %s, id, %s, %s, %s, %s, %s, %s, 'New' FROM dbo.machine WHERE code = %s",
-            (a.anomaly_id, a.ts.replace(tzinfo=None), a.type, a.value, a.threshold, a.severity, a.rule, a.machine_code)
+            (a.anomaly_id, a.ts.replace(tzinfo=None), a.type,
+             a.value, a.threshold, a.severity, a.rule, a.machine_code)
         )
 
     def get_anomalies(self) -> List[Anomaly]:

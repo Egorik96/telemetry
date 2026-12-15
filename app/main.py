@@ -134,7 +134,8 @@ def cmd_import1c(conn):
                 name = row[1].strip()
                 new_machines.append(code)
 
-                cur.execute("SELECT id FROM dbo.machine WHERE code = %s", (code,))
+                cur.execute(
+                    "SELECT id FROM dbo.machine WHERE code = %s", (code,))
                 res = cur.fetchone()
 
                 if res:
@@ -154,10 +155,12 @@ def cmd_import1c(conn):
 
     for db_id, db_code in db_machines:
         if db_code not in new_machines:
-            cur.execute("UPDATE dbo.machine SET is_active = 0 WHERE id = %s", (db_id,))
+            cur.execute(
+                "UPDATE dbo.machine SET is_active = 0 WHERE id = %s", (db_id,))
             print(f"Станок {db_code} помечен как неактивный.")
 
-    print(f"Справочник синхронизирован. Активных станков: {len(new_machines)}.")
+    print(
+        f"Справочник синхронизирован. Активных станков: {len(new_machines)}.")
 
 
 def main():
